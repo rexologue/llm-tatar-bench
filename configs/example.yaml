@@ -1,0 +1,137 @@
+# Tatar LLM benchmark config.
+# Network is used only by scripts/download_assets.py for OpenLID.
+# scripts/run_bench.py reads vendored datasets only from fixed paths:
+#   assets/tumlu_mini_tatar/test/*.jsonl
+#   assets/KickItLikeShika_english-tatar-translation/pairs.jsonl
+# Keep dataset path overrides null unless you are deliberately pointing at
+# equivalent local files and are sure you need it. Nothing is downloaded.
+
+run:
+  name: qwen_tatar_smoke
+  seed: 42
+  output_dir: results
+  save_prompts: true
+
+assets:
+  openlid_model_path: data/openlid_v3/openlid-v3.bin
+  TATAR_TUMLU_MINI_TEST_DIR: null
+  ENGLISH_TATAR_TRANSLATION_JSONL: null
+
+downloads:
+  openlid_repo_id: HPLT/OpenLID-v3
+  openlid_local_dir: data/openlid_v3
+  hf_token: null
+
+api:
+  # Example for local vLLM/SGLang/OpenAI-compatible endpoint.
+  base_url: http://127.0.0.1:8000/v1
+  model: calls-model
+
+  # Either set api_key directly or use env var. Empty key means no Authorization header.
+  api_key: null
+  api_key_env: OPENAI_API_KEY
+
+  timeout_s: 180
+  connect_timeout_s: 20
+  max_retries: 2
+  retry_backoff_s: 1.5
+  concurrency: 4
+
+payload:
+  temperature: 0.0
+  top_p: 1.0
+  max_tokens: 768
+  # For Qwen thinking/non-thinking through SGLang-style request payloads.
+  # Remove this block if your server rejects unknown fields.
+  chat_template_kwargs:
+    enable_thinking: false
+
+tumlu:
+  enabled: true
+  limit: null          # null = all vendored items
+  require_answer_tags: true
+
+  system_prompt: |
+    Син татар телендә төгәл һәм кыска җавап бирәсең.
+    Сиңа тест соравы һәм вариантлар бирелә.
+    Дөрес вариант хәрефен <answer></answer> теглары эчендә генә яз.
+    Теглар эчендә бары тик бер хәреф булырга тиеш: A, B, C, D яки E.
+    Теглардан соң җавабыңны татар телендә аңлат.
+
+  user_template: |
+    Сорау:
+    {question}
+
+    Вариантлар:
+    {choices}
+
+    Җавап форматы:
+    <answer>A</answer>
+    Татарча аңлатма: ...
+
+translation:
+  enabled: true
+  limit: null          # null = all rows
+  source_field: english_text
+  reference_field: tatar_text
+
+  system_prompt: |
+    Син инглизчә текстны табигый татар теленә тәрҗемә итәсең.
+    Бары тик татарча тәрҗемәне генә кайтар. Аңлатма, теглар, искәрмә өстәмә.
+
+  user_template: |
+    Инглизчә текстны татарчага тәрҗемә ит:
+
+    {source}
+
+lid:
+  enabled: true
+  target_label: tat_Cyrl
+  top_k: 5
+  min_confidence: 0.80
+  min_margin: 0.20
+
+  # For LID quality. If text is shorter than this after preprocessing, it is counted as too_short.
+  min_chars: 1
+
+  # Sentence-level LID is computed only on textual segments that pass both thresholds.
+  # This filters out formulas, step numbers, short symbols, and mostly non-Cyrillic fragments.
+  min_segment_cyrillic_letters: 20
+  min_segment_total_letters: 25
+
+  # For TUMLU LID, remove the whole <answer>...</answer> block.
+  # This prevents a single A/B/C/D letter from polluting language detection.
+  remove_answer_block_for_lid: true
+
+  # Regex sentence splitter. Good enough for benchmark diagnostics.
+  sentence_split_regex: '(?<=[.!?。！？])\s+|(?<=[.!?])(?=[А-ЯӘӨҮҖҢҺA-Z])'
+
+judge:
+  enabled: false
+
+  api:
+    base_url: http://127.0.0.1:8001/v1
+    model: judge-model
+    api_key: null
+    api_key_env: JUDGE_API_KEY
+    timeout_s: 120
+    connect_timeout_s: 20
+    max_retries: 2
+    retry_backoff_s: 1.5
+    concurrency: 8
+
+  payload:
+    temperature: 0.0
+    top_p: 1.0
+    max_tokens: 512
+
+  # Extra request fields merged into the judge chat/completions payload.
+  # Use this for backend-specific fields such as chat_template_kwargs.
+  extra_body: {}
+
+  evaluate:
+    tumlu_explanations: true
+    translation_outputs: true
+
+  min_text_chars: 5
+  cache_path: results/judge_cache.jsonl

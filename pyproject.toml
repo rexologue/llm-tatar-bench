@@ -1,0 +1,19 @@
+[project]
+name = "tatar-llm-bench"
+version = "0.1.0"
+description = "Custom Tatar benchmark for OpenAI-compatible LLM endpoints: TUMLU-mini, OpenLID-v3 drift metrics, and English-Tatar chrF++."
+requires-python = ">=3.10"
+dependencies = [
+  "httpx>=0.27.0",
+  "PyYAML>=6.0.1",
+  "regex>=2024.4.28",
+  "numpy<2.0",
+  "fasttext==0.9.3",
+  "huggingface-hub>=0.35.3",
+  "sacrebleu>=2.4.0",
+  "tqdm>=4.66.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
